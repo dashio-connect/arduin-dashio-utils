@@ -85,6 +85,9 @@ extern char DASH_SERVER[];
 #define BROADCAST_DASHBOARD_ID "BRDCST"
 // idStr of the storeAndForward message the dash server sends after a device's held (Store and Forward) messages
 #define SAF_END_ID "END"
+// The ID the dash server uses in place of a dashboard ID when it asks a device for its layout (dashio-connect/dash#52).
+// The reply goes on the announce topic, and it's never a dashboard ID.
+#define DASH_SERVER_ID "DASH"
 
 const char END_DELIM = '\n';
 const char DELIM = '\t';
