@@ -28,6 +28,7 @@
 
 #include "Dashio.h"
 #include "DashioHash.h"
+#include "DashioFloat.h"
 #include <new>
 #include "DashioJSON.h"
 
@@ -122,45 +123,24 @@
 
 char DASH_SERVER[] = "dash.dashio.io";
 
+void formatFloat(String& message, float value);
+
 String formatFloat(float value) { //??? OBSOLETE - remove
-    if (value == INVALID_FLOAT_VALUE) {
-        return "nan";
-    } else if (abs(value) < SMALLEST_FLOAT_VALUE) {
-        return "0";
-    }
-    
-    char buffer[16];
-#ifdef ARDUINO_ARCH_AVR
-    dtostrf(value, 5, 2, buffer);
-    return String(buffer);
-#else
-    if ((abs(value) < 1.0) || (abs(value) >= 100000)){
-        sprintf(buffer, "%5.2e", value);
-    } else {
-        sprintf(buffer, "%5.2f", value);
-    }
-    return String(buffer);
-#endif
+    String message;
+    formatFloat(message, value);
+    return message;
 }
 
+// 5 significant digits, no trailing zeros, the same on every board (DashioFloat.h)
 void formatFloat(String& message, float value) {
     if (value == INVALID_FLOAT_VALUE) {
         message += "nan";
     } else if (abs(value) < SMALLEST_FLOAT_VALUE) {
         message += "0";
     } else {
-        char buffer[16];
-#ifdef ARDUINO_ARCH_AVR
-        dtostrf(value, 5, 2, buffer);
-        message += String(buffer);
-#else
-        if ((abs(value) < 1.0) || (abs(value) >= 100000)){
-            sprintf(buffer, "%5.2e", value);
-        } else {
-            sprintf(buffer, "%5.2f", value);
-        }
-        message += String(buffer);
-#endif
+        char buffer[DASHIO_FLOAT_BUFFER_LEN];
+        dashioFormatFloat(value, buffer);
+        message += buffer;
     }
 }
 
@@ -1164,10 +1144,19 @@ String DashioDevice::getMapWaypointMessage(const String& controlID, const String
     String message = getControlBaseMessage(MAP_ID, controlID);
     message += trackID;
     message += String(DELIM);
-    sprintf(latLonBuffer, "%f", latitude);
+    // 6 decimals (about 0.1 m). AVR's sprintf has no floating point: it wrote "?"
+#ifdef __AVR__
+    dtostrf(latitude, 1, 6, latLonBuffer);
+#else
+    snprintf(latLonBuffer, sizeof(latLonBuffer), "%f", latitude);
+#endif
     message += latLonBuffer;
     message += ",";
-    sprintf(latLonBuffer, "%f", longitude);
+#ifdef __AVR__
+    dtostrf(longitude, 1, 6, latLonBuffer);
+#else
+    snprintf(latLonBuffer, sizeof(latLonBuffer), "%f", longitude);
+#endif
     message += latLonBuffer;
     message += String(END_DELIM);
     return message;

@@ -1,5 +1,6 @@
 #!/bin/bash
-# Builds and runs the host tests with the computer's own C++ compiler.
+# Builds and runs the host tests with the computer's own C++ compiler: the layout hash and number
+# formatting.
 # The C64 layout check uses DashioESP's Toggle_LED example layout, hashed independently in Python.
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -23,3 +24,6 @@ EOF
 c++ -std=c++11 -Wall -Wextra -Werror -DLAYOUT_C64="\"$C64\"" -DLAYOUT_C64_HASH="\"$HASH\"" \
     "$HERE/test_layout_hash.cpp" -o "$OUT/test_layout_hash"
 "$OUT/test_layout_hash"
+
+c++ -std=c++11 -Wall -Wextra -Werror "$HERE/test_float.cpp" -o "$OUT/test_float"
+"$OUT/test_float"
