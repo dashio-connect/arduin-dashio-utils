@@ -29,6 +29,7 @@
 #include "Dashio.h"
 #include "DashioHash.h"
 #include "DashioFloat.h"
+#include "DashioTime.h"
 #include <new>
 #include "DashioJSON.h"
 
@@ -1359,18 +1360,18 @@ void DashioDevice::addTimeGraphLineFloats(String& message, const String& control
 
 void DashioDevice::addTimeGraphLineFloats(String& message, const String& controlID, const String& lineID, const String& lineName, LineType lineType, const String& color, YAxisSelect yAxisSelect, time_t times[], float lineData[], int dataLength, bool breakLine) {
     addTimeGraphLineBaseMessage(message, controlID, lineID, lineName, lineType, color, yAxisSelect);
-    char timeBuf[21];
+    char timeBuf[DASHIO_TIME_BUFFER_LEN]; // UTC (DashioTime.h)
     if (breakLine && (dataLength > 0)) {
         message += String(DELIM);
         time_t breakTime = times[0] - 1; // - 1 second for break point time
-        strftime(timeBuf, 21, "%Y-%m-%dT%H:%M:%SZ", localtime(&breakTime));
+        dashioFormatUTCTime(breakTime, timeBuf);
         message += String(timeBuf);
         message += ",";
         message += "B";
     }
     for (int i = 0; i < dataLength; i++) {
         message += String(DELIM);
-        strftime(timeBuf, 21, "%Y-%m-%dT%H:%M:%SZ", localtime(&times[i]));
+        dashioFormatUTCTime(times[i], timeBuf);
         message += String(timeBuf);
         message += ",";
         formatFloat(message, lineData[i]);
@@ -1380,10 +1381,10 @@ void DashioDevice::addTimeGraphLineFloats(String& message, const String& control
 
 void DashioDevice::addTimeGraphLineFloatsArr(String& message, const String& controlID, const String& lineID, const String& lineName, LineType lineType, const String& color, YAxisSelect yAxisSelect, time_t times[], float **lineData, int dataLength, int arrSize) {
     addTimeGraphLineBaseMessage(message, controlID, lineID, lineName, lineType, color, yAxisSelect);
-    char timeBuf[21];
+    char timeBuf[DASHIO_TIME_BUFFER_LEN]; // UTC (DashioTime.h)
     for (int i = 0; i < dataLength; i++) {
         message += String(DELIM);
-        strftime(timeBuf, 21, "%Y-%m-%dT%H:%M:%SZ", localtime(&times[i]));
+        dashioFormatUTCTime(times[i], timeBuf);
         message += String(timeBuf);
         message += ",";
         message += "[";
