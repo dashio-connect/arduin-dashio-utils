@@ -238,8 +238,7 @@ public:
     MessageData(ConnectionType connType, int _bufferLength = 0);
     void processMessage(const String& message, uint16_t _connectionHandle = 0);
     bool processChar(char chr);
-    // hidePasswords: the password in WIFI, DASHIO and MQTT setup messages is shown as ****, for printing
-    String getMessageGeneric(const String& controlStr, bool connectionPrefix = false, bool hidePasswords = false);
+    String getMessageGeneric(const String& controlStr, bool connectionPrefix = false);
     String getReceivedMessageForPrint(const String& controlStr);
     String getTransmittedMessageForPrint(const String& controlStr);
     String getConnectionTypeStr();
@@ -248,6 +247,9 @@ public:
     bool setBufferSize(int _bufferLength); // Reallocates the incoming buffer, discarding anything buffered. False if allocation fails
     
 private:
+    enum class PasswordDisplay { shown, hidden }; // hidden: **** for the password in WIFI, DASHIO and MQTT setup messages
+    String buildMessage(const String& controlStr, bool connectionPrefix, PasswordDisplay passwords);
+
     char* buffer = nullptr;
     int bufferWritePtr = 0;
     int bufferReadPtr = 0;
@@ -283,7 +285,7 @@ public:
 
     // Security warnings: a library prints one when a connection starts without a security feature it offers (e.g.
     // DashioESP's MQTT without mqtt.enableCertCheck()). setSecurityWarnings(false) silences them, for a sketch that
-    // has chosen to run without. Static, so a sketch that never uses them carries no flag.
+    // has chosen to run without. Static, so a sketch whose libraries never check it carries no flag.
     static bool securityWarnings;
     static void setSecurityWarnings(bool on) { securityWarnings = on; }
 

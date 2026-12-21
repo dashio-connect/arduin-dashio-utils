@@ -38,7 +38,7 @@ For previous releases, please refer to <a href="https://github.com/dashio-connec
 - Fix time graph points: they're now in UTC, as their *Z* says. They were formatted with *localtime()*, so a sketch that set a time zone sent local time labelled as UTC; sketches that don't set one send exactly what they did. Sketches with time graphs are also smaller (about 3.8 KB on AVR, 14 KB on an ESP32-S3), and DashioNano33BLE now links on Arduino's Zephyr core.
 - Added *DashioDevice::addTableRowColMessage()*, for *int* and *float* values: updates one cell of a table (*TBLX*) instead of its whole row, as esp-idf-dashio does.
 - Added *DashioDevice::setSecurityWarnings()*. A board library prints a security warning when a connection starts without a security feature it offers (the first is DashioESP 1.5.0's MQTT without *enableCertCheck()*). Warnings are on unless a sketch calls *setSecurityWarnings(false)*.
-- Passwords are no longer printed: with *printMessages* on, the app's WiFi, Dash and MQTT setup messages show \*\*\*\* for the password. *MessageData::getMessageGeneric()* has a new third argument, *hidePasswords*, off by default, so the messages it builds for sending are unchanged.
+- Passwords are no longer printed: with *printMessages* on, the app's WiFi, Dash and MQTT setup messages show \*\*\*\* for the password. The messages *MessageData::getMessageGeneric()* builds for sending are unchanged.
 
 ### 1.2.6 (11 November 2026)
 
