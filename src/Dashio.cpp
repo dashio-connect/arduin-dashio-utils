@@ -582,6 +582,8 @@ void DashioDevice::setup(uint8_t m_address[6]) {
     deviceID = macStr.c_str();
 }
 
+bool DashioDevice::securityWarnings = true;
+
 void DashioDevice::setStatusCallback(void (*_statusCallback)(StatusCode statusCode)) {
     statusCallback = _statusCallback;
 }
