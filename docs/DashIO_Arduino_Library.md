@@ -18,7 +18,7 @@ All Arduino C++ libraries include the core library files **DashIO.h** and **Dash
 - **name : String** - human readable name for the IoT device. This can be changed by through the Dash protocol.
 - **mqttSubscrberTopic : String** - the DashDevice also creates and stores the **mqttSubscrberTopic** for **MQTT** connections.
 - **configC64Str : String** - pointer program memory containing the layout configuration text for the IoT device. The C64 string is compressed and encoded into Base64 for transmitting within text messages.
-- **cfgRevision : int** - revision number of the layout configuration.
+- **cfgRevision : int** - revision number of the layout configuration. Only sent when there's no layout: with a layout, the **WHO** message identifies it by its hash (see *getLayoutID()*), so a changed layout is seen without raising the revision.
 
 The **DashDevice** contains all the methods for creating the correctly formatted messages that are sent through the BLE, TCP and MQTT connections. This data includes messages for each control and their configuration messages. Please refer to the file <a href="https://github.com/dashio-connect/arduino-dashio/blob/main/DashIO.h">DashIO.h</a> for details.
 
@@ -28,14 +28,14 @@ You must create an instance of DashDevice class with one of the following:
 DashDevice dashDevice(Device_Type);
 DashioDevice dashDevice(Device_Type);
 DashDevice dashDevice(Device_Type, &configC64Str, cfgRevision);
-DashioDevice dashDevice(Device_Type), &configC64Str, cfgRevision;
+DashioDevice dashDevice(Device_Type, &configC64Str, cfgRevision);
 ```
 
 **Attributes**
 
 - ***Device_Type : String***. A user defined String that describes the device and which is presented to the user during device discovery.
 - ***configC64Str : String*** - pointer to the layout configuration text for the IoT device.
-- ***cfgRevision : int*** - revision number of the layout configuration.
+- ***cfgRevision : int*** - revision number of the layout configuration. Optional: it's sent in **WHO** only when there's no layout (*configC64Str* is *nullptr*). With a layout, **WHO** sends *#* and the layout's 64-bit FNV-1a hash instead, so the Dash app and the **dash** server see a changed layout without the revision being raised.
 
 **Methods**
 

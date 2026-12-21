@@ -30,6 +30,10 @@ The **Dash** app is free and available for both Apple and Android devices. Use i
 
 For previous releases, please refer to <a href="https://github.com/dashio-connect/arduino-dashio">github.com/dashio-connect/arduino-dashio</a>, which is now obsolete.
 
+### 1.3.0 (unreleased)
+
+- *WHO* now identifies the layout by its hash (*#* and the 64-bit FNV-1a of the C64 layout, as esp-idf-dashio and zephyr-dashio send it), so the Dash app and the **dash** server see a changed layout without the sketch raising its revision. The revision (*cfgRevision*) is still sent when there's no layout. Added *DashioDevice::getLayoutID()*. About 200–440 bytes of flash; no RAM on most boards.
+
 ### 1.2.6 (11 November 2026)
 
 - Added *DASH_SERVER_ID*, for the **dash** server's layout requests.

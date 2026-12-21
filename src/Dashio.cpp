@@ -27,6 +27,7 @@
 */
 
 #include "Dashio.h"
+#include "DashioHash.h"
 #include <new>
 #include "DashioJSON.h"
 
@@ -648,9 +649,24 @@ String DashioDevice::getWhoMessage() {
     message += String(DELIM);
     message += name;
     message += String(DELIM);
-    message += String(cfgRevision);
+    message += getLayoutID();
     message += String(END_DELIM);
     return message;
+}
+
+// WHO identifies the layout by its hash (as esp-idf-dashio and zephyr-dashio do), so the app and the
+// Dash server see a changed layout without the sketch raising cfgRevision. Worked out each time, not
+// kept: DashioCommsESP copies a new layout into the same buffer, so a kept hash could be stale. WHO
+// is rare: hashing a 1 KB layout is estimated at about 20 ms on a 16 MHz AVR, microseconds on an ESP32.
+String DashioDevice::getLayoutID() {
+    if (configC64Str == nullptr) {
+        return String(cfgRevision);
+    }
+    char hashHex[17];
+    dashioHashToHex(dashioLayoutHash(configC64Str), hashHex);
+    String layoutID = "#";
+    layoutID += hashHex;
+    return layoutID;
 }
 
 String DashioDevice::getConnectMessage() {

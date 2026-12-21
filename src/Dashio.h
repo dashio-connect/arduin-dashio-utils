@@ -266,7 +266,7 @@ public:
     String name = ((char *)0);
     String dashboardID = BROADCAST_DASHBOARD_ID; //??? Obsolete, remove in due course once all Arduino libraries are checked
     const char *configC64Str = nullptr;
-    unsigned int cfgRevision = 0;
+    unsigned int cfgRevision = 0;        // Sent in WHO only when there's no layout (configC64Str is nullptr)
     
     DashioDevice(const String& _deviceType, const char *_configC64Str = nullptr, unsigned int cfgRevision = 0);
     void setup(const String& deviceIdentifier);
@@ -281,6 +281,7 @@ public:
     void onStatusCallback(StatusCode statusCode);
 
     String getWhoMessage();
+    String getLayoutID();                // As WHO sends it: "#" and the layout's hash, or cfgRevision when there's no layout
     String getConnectMessage();
     String getClockMessage();
 
