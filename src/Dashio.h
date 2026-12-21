@@ -238,7 +238,8 @@ public:
     MessageData(ConnectionType connType, int _bufferLength = 0);
     void processMessage(const String& message, uint16_t _connectionHandle = 0);
     bool processChar(char chr);
-    String getMessageGeneric(const String& controlStr, bool connectionPrefix = false);
+    // hidePasswords: the password in WIFI, DASHIO and MQTT setup messages is shown as ****, for printing
+    String getMessageGeneric(const String& controlStr, bool connectionPrefix = false, bool hidePasswords = false);
     String getReceivedMessageForPrint(const String& controlStr);
     String getTransmittedMessageForPrint(const String& controlStr);
     String getConnectionTypeStr();

@@ -443,7 +443,7 @@ bool MessageData::processChar(char chr) {
     return messageEnd;
 }
 
-String MessageData::getMessageGeneric(const String& controlStr, bool connectionPrefix) {
+String MessageData::getMessageGeneric(const String& controlStr, bool connectionPrefix, bool hidePasswords) {
     String message((char *)0);
     message.reserve(100);
     
@@ -464,13 +464,16 @@ String MessageData::getMessageGeneric(const String& controlStr, bool connectionP
         message += String(DELIM);
         message += idStr;
     }
+    // WIFI: SSID, password. DASHIO and MQTT: username, password
+    bool hidePayload = hidePasswords && ((control == dashioSetup) || (control == mqttSetup));
+    bool hidePayload2 = hidePasswords && (control == wifiSetup);
     if (payloadStr.length() > 0) {
         message += String(DELIM);
-        message += payloadStr;
+        message += hidePayload ? String(F("****")) : payloadStr;
     }
     if (payloadStr2.length() > 0) {
         message += String(DELIM);
-        message += payloadStr2;
+        message += hidePayload2 ? String(F("****")) : payloadStr2;
     }
     message += String(END_DELIM);
 
@@ -484,7 +487,7 @@ String MessageData::getReceivedMessageForPrint(const String& controlStr) {
     message += F("**** ");
     message += getConnectionTypeStr();
     message += F(" Received ****\n");
-    message += getMessageGeneric(controlStr);
+    message += getMessageGeneric(controlStr, false, true); // Never print a password
     return message;
 }
 
