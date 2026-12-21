@@ -64,6 +64,7 @@
 #define COLOR_ID "CLR"
 #define AV_ID "AVD"
 #define TABLE_ID "TBL"
+#define TABLE_XY_ID "TBLX"
 #define BASIC_CONFIG_ID "BAS"
 
 #define DEVICE_NAME_ID "NAME"
@@ -931,6 +932,27 @@ void DashioDevice::addTableRowMessage(String& message, const String& controlID, 
             message += units;
         }
     }
+    message += String(END_DELIM);
+}
+
+// One cell of a table, rather than its whole row (TBLX), as esp-idf-dashio sends it
+void DashioDevice::addTableRowColMessage(String& message, const String& controlID, int rowIndex, int colIndex, int value) {
+    addControlBaseMessage(message, TABLE_XY_ID, controlID);
+    message += String(rowIndex);
+    message += String(DELIM);
+    message += String(colIndex);
+    message += String(DELIM);
+    formatInt(message, value);
+    message += String(END_DELIM);
+}
+
+void DashioDevice::addTableRowColMessage(String& message, const String& controlID, int rowIndex, int colIndex, float value) {
+    addControlBaseMessage(message, TABLE_XY_ID, controlID);
+    message += String(rowIndex);
+    message += String(DELIM);
+    message += String(colIndex);
+    message += String(DELIM);
+    formatFloat(message, value);
     message += String(END_DELIM);
 }
 

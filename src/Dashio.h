@@ -367,6 +367,8 @@ public:
     void addTableRowMessage(String& message, const String& controlID, int rowIndex, int rowData[], int dataLength, const String& label, const String& units = "");
     void addTableRowMessage(String& message, const String& controlID, int rowIndex, float rowData[], int dataLength);
     void addTableRowMessage(String& message, const String& controlID, int rowIndex, float rowData[], int dataLength, const String& label, const String& units = "");
+    void addTableRowColMessage(String& message, const String& controlID, int rowIndex, int colIndex, int value);   // One cell (TBLX)
+    void addTableRowColMessage(String& message, const String& controlID, int rowIndex, int colIndex, float value);
 
     //  Config messages
     String getConfigNAmessage(const String& _dashboardID = "");
