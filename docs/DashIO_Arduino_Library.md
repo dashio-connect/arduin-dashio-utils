@@ -1472,10 +1472,13 @@ dashDevice.addTableRowMessage(message, controlID, rowIndex, tableData, tableData
 dashDevice.addTableRowMessage(message, controlID, rowIndex, tableData, tableDataLength);
 dashDevice.addTableRowMessage(message, controlID, rowIndex); // Delete row
 dashDevice.addTableClearMessage(message, controlID); // Clear table
+dashDevice.addTableRowColMessage(message, controlID, rowNumber, colNumber, value); // One cell
 ```
 **Attributes**
 
 - **rowIndex**: Integer index of the row, starting at 0.
+- **rowNumber**, **colNumber**: for one cell, the row and column counted from 1, not 0: row 1 is the row sent with *rowIndex* 0, and column 1 is the first data column (the label isn't a column).
+- **value**: for one cell, an integer or float.
 - **tableData**: Row data as an array of integer, float, or String.
 - **tableDataLength**: Integer length of tableData, the row data array.
 - **label**: Label String for the row, shown on the left side of the table.
@@ -1491,6 +1494,12 @@ int tableData[2];
 tableData[0] = 3;
 tableData[1] = 9;
 dashDevice.addTableRowMessage(message, "TC1", 0, tableData, 2, "A row", "Units");
+```
+
+Change only the second value in that row (row 1, column 2), leaving the rest of the row as it is.
+
+```
+dashDevice.addTableRowColMessage(message, "TC1", 1, 2, 12);
 ```
 
 
