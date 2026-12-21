@@ -30,7 +30,8 @@
 // The layout hash WHO sends: "#" and the 64-bit FNV-1a of the C64 layout, exactly as Get Layout
 // serves it, in 16 lower-case hex digits. The same as esp-idf-dashio and zephyr-dashio, so the app
 // and the Dash server see a changed layout without the sketch raising its revision.
-// No Arduino dependency beyond pgm_read_byte, so extras/host_test can build it on a computer.
+// No Arduino dependency beyond pgm_read_byte (where there is one), so extras/host_test can build it
+// on a computer.
 
 #ifndef DashioHash_h
 #define DashioHash_h
@@ -40,16 +41,20 @@
 #if defined(ARDUINO)
     #include "Arduino.h"
 #endif
-#ifndef pgm_read_byte
-    #define pgm_read_byte(addr) (*(const unsigned char *)(addr))
+// The layout may be in PROGMEM (AVR, ESP8266), so it's read with pgm_read_byte, as the libraries
+// do when they send it. A name of our own, so pgm_read_byte isn't defined for anyone else.
+#ifdef pgm_read_byte
+    #define DASHIO_READ_BYTE(addr) pgm_read_byte(addr)
+#else
+    #define DASHIO_READ_BYTE(addr) (*(const unsigned char *)(addr))
 #endif
 
-// The layout may be in PROGMEM (AVR, ESP8266), so it's read with pgm_read_byte, as the libraries
-// do when they send it.
+#define DASHIO_HASH_HEX_LEN 17 // 16 hex digits and the terminator
+
 inline uint64_t dashioLayoutHash(const char *c64) {
     uint64_t hash = 0xcbf29ce484222325ULL;
     for (;;) {
-        uint8_t c = pgm_read_byte(c64++);
+        uint8_t c = DASHIO_READ_BYTE(c64++);
         if (c == 0) {
             break;
         }
@@ -61,7 +66,7 @@ inline uint64_t dashioLayoutHash(const char *c64) {
 
 // Written out digit by digit: AVR's printf has no %llx. No table of digits, which AVR and the
 // ESP8266 would keep in RAM.
-inline void dashioHashToHex(uint64_t hash, char hex[17]) {
+inline void dashioHashToHex(uint64_t hash, char hex[DASHIO_HASH_HEX_LEN]) {
     for (int i = 15; i >= 0; i--) {
         uint8_t nibble = hash & 0x0F;
         hex[i] = (nibble < 10) ? ('0' + nibble) : ('a' + nibble - 10);

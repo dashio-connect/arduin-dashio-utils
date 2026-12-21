@@ -6,19 +6,22 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define DASHIO_FLOAT_BUFFER_LEN 16
-// Stand-ins for the two avr-libc functions, as avr-libc documents them
+// Stand-ins for the two avr-libc functions, as avr-libc documents them. They're declared before the
+// header, which calls them; like the real ones they're given no buffer size, and the header's
+// buffers are DASHIO_FLOAT_BUFFER_LEN (16), which every value fits.
+static const size_t STAND_IN_BUFFER_LEN = 16;
 static char *dtostre(double val, char *s, unsigned char prec, unsigned char) {
-    snprintf(s, DASHIO_FLOAT_BUFFER_LEN, "%.*e", prec, val);
+    snprintf(s, STAND_IN_BUFFER_LEN, "%.*e", prec, val);
     return s;
 }
 static char *dtostrf(double val, signed char width, unsigned char prec, char *s) {
-    snprintf(s, DASHIO_FLOAT_BUFFER_LEN, "%*.*f", width, prec, val);
+    snprintf(s, STAND_IN_BUFFER_LEN, "%*.*f", width, prec, val);
     return s;
 }
 
 #define DASHIO_FLOAT_AVR_TEST
 #include "../../src/DashioFloat.h"
+static_assert(STAND_IN_BUFFER_LEN == DASHIO_FLOAT_BUFFER_LEN, "the stand-ins must use the header's buffer size");
 
 static int failures = 0;
 static int checked = 0;

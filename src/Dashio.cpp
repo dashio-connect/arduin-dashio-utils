@@ -125,14 +125,6 @@
 
 char DASH_SERVER[] = "dash.dashio.io";
 
-void formatFloat(String& message, float value);
-
-String formatFloat(float value) { //??? OBSOLETE - remove
-    String message;
-    formatFloat(message, value);
-    return message;
-}
-
 // 5 significant digits, no trailing zeros, the same on every board (DashioFloat.h)
 void formatFloat(String& message, float value) {
     if (value == INVALID_FLOAT_VALUE) {
@@ -144,6 +136,12 @@ void formatFloat(String& message, float value) {
         dashioFormatFloat(value, buffer);
         message += buffer;
     }
+}
+
+String formatFloat(float value) { //??? OBSOLETE - remove
+    String message;
+    formatFloat(message, value);
+    return message;
 }
 
 String formatInt(int value) { //??? OBSOLETE - remove
@@ -641,10 +639,10 @@ String DashioDevice::getWhoMessage() {
 // kept: DashioCommsESP copies a new layout into the same buffer, so a kept hash could be stale. WHO
 // is rare: hashing a 1 KB layout is estimated at about 20 ms on a 16 MHz AVR, microseconds on an ESP32.
 String DashioDevice::getLayoutID() {
-    if (configC64Str == nullptr) {
+    if ((configC64Str == nullptr) || (DASHIO_READ_BYTE(configC64Str) == '\0')) { // No layout, or an empty one
         return String(cfgRevision);
     }
-    char hashHex[17];
+    char hashHex[DASHIO_HASH_HEX_LEN];
     dashioHashToHex(dashioLayoutHash(configC64Str), hashHex);
     String layoutID = "#";
     layoutID += hashHex;
@@ -1162,25 +1160,25 @@ String DashioDevice::getMapWaypointMessage(const String& controlID, const String
     return message;
 }
 
+// A latitude or longitude in decimal degrees, to 6 decimals (about 0.1 m). AVR's sprintf has no
+// floating point (it wrote "?"), so dtostrf there.
+static void addCoordinate(String& message, float degrees) {
+    char buffer[16];
+#ifdef __AVR__
+    dtostrf(degrees, 1, 6, buffer);
+#else
+    snprintf(buffer, sizeof(buffer), "%f", degrees);
+#endif
+    message += buffer;
+}
+
 String DashioDevice::getMapWaypointMessage(const String& controlID, const String& trackID, float latitude, float longitude) {
-    char latLonBuffer[16];
     String message = getControlBaseMessage(MAP_ID, controlID);
     message += trackID;
     message += String(DELIM);
-    // 6 decimals (about 0.1 m). AVR's sprintf has no floating point: it wrote "?"
-#ifdef __AVR__
-    dtostrf(latitude, 1, 6, latLonBuffer);
-#else
-    snprintf(latLonBuffer, sizeof(latLonBuffer), "%f", latitude);
-#endif
-    message += latLonBuffer;
+    addCoordinate(message, latitude);
     message += ",";
-#ifdef __AVR__
-    dtostrf(longitude, 1, 6, latLonBuffer);
-#else
-    snprintf(latLonBuffer, sizeof(latLonBuffer), "%f", longitude);
-#endif
-    message += latLonBuffer;
+    addCoordinate(message, longitude);
     message += String(END_DELIM);
     return message;
 }
