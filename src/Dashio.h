@@ -282,7 +282,7 @@ public:
     void onStatusCallback(StatusCode statusCode);
 
     // Security warnings: a library prints one when a connection starts without a security feature it offers (e.g.
-    // DashioESP's MQTT without mqtt.enableServerCheck()). setSecurityWarnings(false) silences them, for a sketch that
+    // DashioESP's MQTT without mqtt.enableCertCheck()). setSecurityWarnings(false) silences them, for a sketch that
     // has chosen to run without. Static, so a sketch that never uses them carries no flag.
     static bool securityWarnings;
     static void setSecurityWarnings(bool on) { securityWarnings = on; }

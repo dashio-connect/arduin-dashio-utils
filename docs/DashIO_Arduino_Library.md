@@ -45,6 +45,7 @@ The following method must be called from within the Arduino <code>setup()</code>
 dashDevice.setup(deviceID);
 dashDevice.setup(deviceID, device_name);
 dashDevice.setStatusCallback(&statusCallback);
+dashDevice.setSecurityWarnings(false); // Optional (new in 1.3.0)
 ```
 
 **Attributes**
@@ -53,6 +54,7 @@ dashDevice.setStatusCallback(&statusCallback);
 - ***device_name : String***. Default name given to the IoT device, which can be changed by the **Dash** app.
 - ***statusCallback(statusCode)*** Callback which is called for various connection status changes.
 - ***statusCode : enumerator*** - Connection status for ESP microcontrollers only {noError, wifiConnected, wifiDisconnected, mqttConnected, mqttDisconnected}
+- ***setSecurityWarnings(bool)*** *New in 1.3.0.* A board library prints a security warning in the serial monitor, once after start, when a connection runs without a security feature it offers (for example DashioESP's MQTT without *enableCertCheck()*). Warnings are on unless the sketch calls *setSecurityWarnings(false)*, for a device that runs without the feature on purpose.
 
 **DashDevice** contains all the methods for creating messages that the IoT device can send through a connection. For example:
 
@@ -203,6 +205,8 @@ mqtt_con.esp32_mqtt_blocking = true;  // ESP32 only, set before the WiFi connect
 mqtt_con.setCallback(&processIncomingMessage);
 mqtt_con.addDashStore(controlType, controlID); // Request Dash server to store data
 mqtt_con.sendMessage(message); // Send Dash message to Dash app or server
+mqtt_con.enableCertCheck(); // ESP32, DashioESP 1.5.0: check the server's certificate
+mqtt_con.enableServerClock(); // ESP32, DashioESP 1.5.0: set the clock from the dash server
 ```
 **Parameters**
 
@@ -210,6 +214,8 @@ mqtt_con.sendMessage(message); // Send Dash message to Dash app or server
 - ***controlType : ControlType***
 - ***controlID : String***
 - ***message : String***. Formatted **Dash** message.
+
+*enableCertCheck()* and *enableServerClock()* are new in DashioESP 1.5.0, for the ESP32, and are called in <code>setup()</code> before the WiFi connects. See the ESP32 guide for details.
 
 ### DashBLE Connection
 
@@ -505,6 +511,8 @@ The server replies with a clock message, which arrives in the incoming message c
 
 - ***idStr : String*** - Contains *srv_clk*.
 - ***payloadStr : String*** - Contains the time as Unix time: whole seconds since 1 January 1970, UTC.
+
+On an ESP32 with DashioESP 1.5.0 or later, <code>mqtt_con.enableServerClock()</code> does all of this: it sends the clock request each time the MQTT connection is made and sets the clock from the reply, which still arrives in the callback as **dashClock**.
 
 How the clock is set depends on the hardware, so please refer to the software guide for your hardware for the code. Whatever the hardware, the clock must be set to exactly the received time. On the ESP32, for example, <code>settimeofday()</code> takes a <code>struct timeval</code> whose microseconds field (<code>tv_usec</code>) is added to the clock without any checking. If the structure is not initialised, random microseconds will shift the clock by up to many minutes.
 
