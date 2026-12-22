@@ -39,7 +39,7 @@ For previous releases, please refer to <a href="https://github.com/dashio-connec
 - Added *DashioDevice::addTableRowColMessage()*, for *int* and *float* values: updates one cell of a table (*TBLX*) instead of its whole row, as esp-idf-dashio does. Its row and column count from 1, where *addTableRowMessage()* counts rows from 0: see the library reference.
 - Added *DashioDevice::setSecurityWarnings()*. A board library prints a security warning when a connection starts without a security feature it offers (the first is DashioESP 1.5.0's MQTT without *enableCertCheck()*). Warnings are on unless a sketch calls *setSecurityWarnings(false)*.
 - Passwords are no longer printed: with *printMessages* on, the app's WiFi, Dash and MQTT setup messages show \*\*\*\* for the password. The messages *MessageData::getMessageGeneric()* builds for sending are unchanged.
-- The shared part of DashIO's session security (*src/sec/*, from esp-idf-dashio) is now in this library, for the board libraries that add it (DashioESP first). Its cryptography comes from the board library. Built only for the ESP32 for now: nothing changes for sketches.
+- The shared part of DashIO's session security (*src/sec/*, from esp-idf-dashio) is now in this library, for the board libraries that add it (DashioESP first). Its cryptography comes from the board library. Built only for the ESP32, and for the Pico 2 W and Pico W when the sketch uses DashioGeneric (in development): nothing changes for existing sketches.
 
 ### 1.2.6 (11 November 2026)
 
