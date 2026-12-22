@@ -1,9 +1,9 @@
 /*
- * Ported from esp-idf-dashio: sec/dashio_sec_keys.cpp @ 586aa0c
- * Changes: wrapped in #if !defined(ARDUINO) || defined(ARDUINO_ARCH_ESP32): the shared Dashio library builds for every board, and only the ESP32 has the crypto yet (DashioESP's sec/sec_crypto_mbedtls.cpp); otherwise none.
+ * Ported from esp-idf-dashio: sec/dashio_sec_keys.cpp @ 82359cb
+ * Changes: wrapped in #if !defined(ARDUINO) || defined(ARDUINO_ARCH_ESP32) || (defined(ARDUINO_ARCH_RP2040) && __has_include("DashioGeneric.h")): the shared Dashio library builds for every board, and only these have the crypto (DashioESP's sec/sec_crypto_mbedtls.cpp; on the Pico, DashioGeneric's sec/sec_crypto_bearssl.cpp and esp_log.h, so only when the sketch uses DashioGeneric); otherwise none.
  * Carry esp-idf-dashio changes across with DashioESP's extras/check_upstream.sh.
  */
-#if !defined(ARDUINO) || defined(ARDUINO_ARCH_ESP32) // the host tests, or a board with the crypto
+#if !defined(ARDUINO) || defined(ARDUINO_ARCH_ESP32) || (defined(ARDUINO_ARCH_RP2040) && __has_include("DashioGeneric.h")) // the host tests, or a board with the crypto
 
 /*
  * dashio_sec_keys.cpp
@@ -13,9 +13,9 @@
 
 #include "dashio_sec_keys.hpp"
 #include "dashio_sec_crypto.hpp"
+#include "dashio_sec_lock.hpp"
 
 #include <cstring>
-#include <mutex>
 
 #include "esp_log.h"
 
@@ -34,12 +34,6 @@ struct KeyStoreData {
     int64_t currentSince; // 0 if confirmed while the clock wasn't set
 };
 
-// Made on first use rather than at start-up: a global with a constructor stays in every application that
-// links this file, even one that never calls it.
-std::mutex &keysMutex() {
-    static std::mutex value;
-    return value;
-}
 KeyStoreData keystore;
 bool keystoreLoaded = false;
 SecKeyStore *store = nullptr;
@@ -77,13 +71,13 @@ void DashSecKeys::KeySet::wipe() {
 }
 
 void DashSecKeys::init(SecKeyStore *keyStore, int rotationDays) {
-    std::lock_guard<std::mutex> lock(keysMutex());
+    DashSecLockGuard lock(DashSecLockId::keys);
     store = (keyStore != nullptr) ? keyStore : dashSecKeysDefaultStore();
     rotationSeconds = (int64_t)((rotationDays > 0) ? rotationDays : 1) * 24 * 3600;
     keystoreLoaded = false;
 }
 
-// Call with keysMutex held
+// Call with the keys lock held
 void DashSecKeys::load() {
     if (keystoreLoaded) {
         return;
@@ -115,7 +109,7 @@ void DashSecKeys::load() {
     }
 }
 
-// Call with keysMutex held
+// Call with the keys lock held
 bool DashSecKeys::save() {
     std::vector<uint8_t> blob(sizeof(keystore));
     memcpy(blob.data(), &keystore, sizeof(keystore));
@@ -128,14 +122,14 @@ bool DashSecKeys::save() {
 }
 
 bool DashSecKeys::s2Active() {
-    std::lock_guard<std::mutex> lock(keysMutex());
+    DashSecLockGuard lock(DashSecLockId::keys);
     load();
     return keystore.current[0] != '\0';
 }
 
 bool DashSecKeys::get(KeySet &keys) {
     keys.wipe();
-    std::lock_guard<std::mutex> lock(keysMutex());
+    DashSecLockGuard lock(DashSecLockId::keys);
     load();
     if (keystore.current[0] == '\0') {
         return false;
@@ -152,7 +146,7 @@ bool DashSecKeys::get(KeySet &keys) {
 }
 
 std::string DashSecKeys::onServerLogin(const std::string &deviceID, time_t now) {
-    std::lock_guard<std::mutex> lock(keysMutex());
+    DashSecLockGuard lock(DashSecLockId::keys);
     load();
     bool timeValid = (now >= MIN_VALID_TIME);
 
@@ -185,7 +179,7 @@ std::string DashSecKeys::onServerLogin(const std::string &deviceID, time_t now) 
 }
 
 bool DashSecKeys::onServerKey(const std::string &key, time_t now) {
-    std::lock_guard<std::mutex> lock(keysMutex());
+    DashSecLockGuard lock(DashSecLockId::keys);
     load();
     if ((keystore.pending[0] != '\0') && (key == keystore.pending)) {
         KeyStoreData before = keystore;
@@ -209,7 +203,7 @@ bool DashSecKeys::onServerKey(const std::string &key, time_t now) {
 }
 
 bool DashSecKeys::clear() {
-    std::lock_guard<std::mutex> lock(keysMutex());
+    DashSecLockGuard lock(DashSecLockId::keys);
     if (store == nullptr) {
         store = dashSecKeysDefaultStore();
     }
@@ -220,4 +214,4 @@ bool DashSecKeys::clear() {
     return ok;
 }
 
-#endif // !ARDUINO || ARDUINO_ARCH_ESP32
+#endif // !ARDUINO || ARDUINO_ARCH_ESP32 || (ARDUINO_ARCH_RP2040 && DashioGeneric)

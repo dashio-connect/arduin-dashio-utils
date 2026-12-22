@@ -1,9 +1,9 @@
 /*
- * Ported from esp-idf-dashio: sec/dashio_security.cpp @ 586aa0c
- * Changes: wrapped in #if !defined(ARDUINO) || defined(ARDUINO_ARCH_ESP32): the shared Dashio library builds for every board, and only the ESP32 has the crypto yet (DashioESP's sec/sec_crypto_mbedtls.cpp); otherwise none.
+ * Ported from esp-idf-dashio: sec/dashio_security.cpp @ 82359cb
+ * Changes: wrapped in #if !defined(ARDUINO) || defined(ARDUINO_ARCH_ESP32) || (defined(ARDUINO_ARCH_RP2040) && __has_include("DashioGeneric.h")): the shared Dashio library builds for every board, and only these have the crypto (DashioESP's sec/sec_crypto_mbedtls.cpp; on the Pico, DashioGeneric's sec/sec_crypto_bearssl.cpp and esp_log.h, so only when the sketch uses DashioGeneric); otherwise none.
  * Carry esp-idf-dashio changes across with DashioESP's extras/check_upstream.sh.
  */
-#if !defined(ARDUINO) || defined(ARDUINO_ARCH_ESP32) // the host tests, or a board with the crypto
+#if !defined(ARDUINO) || defined(ARDUINO_ARCH_ESP32) || (defined(ARDUINO_ARCH_RP2040) && __has_include("DashioGeneric.h")) // the host tests, or a board with the crypto
 
 /*
  * dashio_security.cpp
@@ -17,10 +17,10 @@
 
 #include <cerrno>
 #include <cstring>
-#include <mutex>
 #include <vector>
 
 #include "dashio_sec_crypto.hpp"
+#include "dashio_sec_lock.hpp"
 #include "esp_log.h"
 
 namespace {
@@ -41,12 +41,6 @@ static_assert(DASH_SEC_PUB_KEY_LEN == DASH_SEC_X25519_LEN, "X25519 public keys a
 static_assert(DASH_SEC_KEY_LEN == DASH_SEC_AES256_KEY_LEN, "the session keys are AES-256 keys");
 static_assert(CONFIRM_TAG_LEN == DASH_SEC_SHA256_LEN, "the confirmation tag is an HMAC-SHA256");
 
-// Made on first use rather than at start-up: a global with a constructor stays in every application that
-// links this file, even one that never calls it.
-std::mutex &sessionMutex() { // Every session's: as zephyr-dashio's one lock
-    static std::mutex value;
-    return value;
-}
 void zero(void *buf, size_t len) {
     dashSecZero(buf, len);
 }
@@ -147,7 +141,7 @@ void useNextKeys(DashSecSession &s) {
     s.rekeying = false;
 }
 
-// Call with sessionMutex held
+// Call with the session lock held
 int responderConnectLocked(DashSecSession &s, const std::string &nonceB64, const std::string &pubB64,
                            const uint8_t *password, size_t passwordLen, bool keep, const uint8_t *fixedPrivate,
                            const uint8_t *fixedNonce, std::string &outNonceB64, std::string &outPubB64) {
@@ -266,14 +260,14 @@ bool parseCounter(const std::string &str, uint64_t &counter) {
 } // namespace
 
 void DashSecSession::reset() {
-    std::lock_guard<std::mutex> lock(sessionMutex());
+    DashSecLockGuard lock(DashSecLockId::session);
     sessionReset(*this);
 }
 
 int DashSecSession::responderConnect(const std::string &nonceB64, const std::string &pubB64, const uint8_t *password,
                                      size_t passwordLen, bool keep, std::string &outNonceB64,
                                      std::string &outPubB64) {
-    std::lock_guard<std::mutex> lock(sessionMutex());
+    DashSecLockGuard lock(DashSecLockId::session);
     return responderConnectLocked(*this, nonceB64, pubB64, password, passwordLen, keep, nullptr, nullptr,
                                   outNonceB64, outPubB64);
 }
@@ -282,13 +276,13 @@ int DashSecSession::responderConnectFixed(const std::string &nonceB64, const std
                                           const uint8_t *password, size_t passwordLen, bool keep,
                                           const uint8_t privateKey[32], const uint8_t nonce[DASH_SEC_NONCE_LEN],
                                           std::string &outNonceB64, std::string &outPubB64) {
-    std::lock_guard<std::mutex> lock(sessionMutex());
+    DashSecLockGuard lock(DashSecLockId::session);
     return responderConnectLocked(*this, nonceB64, pubB64, password, passwordLen, keep, privateKey, nonce,
                                   outNonceB64, outPubB64);
 }
 
 bool DashSecSession::verifyTag(const std::string &tagB64, const DashSecPassword *alts, size_t numAlts) {
-    std::lock_guard<std::mutex> lock(sessionMutex());
+    DashSecLockGuard lock(DashSecLockId::session);
     uint8_t tag[CONFIRM_TAG_LEN];
     bool ok = false;
     bool alt = false;
@@ -337,12 +331,12 @@ bool DashSecSession::verifyTag(const std::string &tagB64, const DashSecPassword 
 }
 
 bool DashSecSession::isAuthenticated() const {
-    std::lock_guard<std::mutex> lock(sessionMutex());
+    DashSecLockGuard lock(DashSecLockId::session);
     return authState == DashSecAuth::AUTHENTICATED;
 }
 
 bool DashSecSession::hasKeys() const {
-    std::lock_guard<std::mutex> lock(sessionMutex());
+    DashSecLockGuard lock(DashSecLockId::session);
     return keysReady;
 }
 
@@ -371,7 +365,7 @@ int DashSecSession::encryptMessage(const char *message, size_t len, size_t maxPl
     uint8_t tag[GCM_TAG_LEN];
     uint64_t counter;
     {
-        std::lock_guard<std::mutex> lock(sessionMutex());
+        DashSecLockGuard lock(DashSecLockId::session);
         if (!keysReady) {
             return -ENOTCONN;
         }
@@ -425,7 +419,7 @@ int DashSecSession::decryptMessage(const std::string &deviceID, const std::strin
     std::string plain(cipherLen, '\0');
     int ret;
     {
-        std::lock_guard<std::mutex> lock(sessionMutex());
+        DashSecLockGuard lock(DashSecLockId::session);
         if (!keysReady) {
             ret = -ENOTCONN;
         } else if (counter < rxCounter) {
@@ -521,4 +515,4 @@ std::string dashSecTcpOutgoing(DashSecSession &session, const std::string &messa
     return out;
 }
 
-#endif // !ARDUINO || ARDUINO_ARCH_ESP32
+#endif // !ARDUINO || ARDUINO_ARCH_ESP32 || (ARDUINO_ARCH_RP2040 && DashioGeneric)

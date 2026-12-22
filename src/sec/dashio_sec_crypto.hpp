@@ -1,5 +1,5 @@
 /*
- * Ported from esp-idf-dashio: sec/include/dashio_sec_crypto.hpp @ 586aa0c
+ * Ported from esp-idf-dashio: sec/include/dashio_sec_crypto.hpp @ 82359cb
  * Changes: none (moved beside the .cpp files).
  * Carry esp-idf-dashio changes across with DashioESP's extras/check_upstream.sh.
  */
