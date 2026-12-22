@@ -145,7 +145,18 @@ enum ControlType {
     initModule,
     resetDevice,
 
+    dashSecurity,  // SEC and ENC: parsed only when a library sets MessageData::controlHook (DashioGeneric)
+    dashEncrypted,
+
     unknown
+};
+
+// Session security level (esp-idf-dashio's DashSecurityLevel): S0, S1, S2. WHO reports it only from
+// getWhoMessage(level), which libraries with session security call; getWhoMessage() is unchanged
+enum DashSecurityLevel {
+    DASH_SEC_NONE,
+    DASH_SEC_ENCRYPT_ONLY,
+    DASH_SEC_ENCRYPT_AND_KEY
 };
 
 enum LineType {
@@ -225,6 +236,9 @@ public:
     String deviceID = ((char *)0);
     
     bool checkPrefix = false;
+    // A library's own controls, for a control the parser doesn't know (DashioGeneric: SEC and ENC). nullptr (the
+    // default): such a message is dropped, as before. Static, so libraries that don't set it carry only the pointer
+    static ControlType (*controlHook)(const String& controlStr);
     ControlType control = unknown;
     String idStr = ((char *)0);
     String payloadStr = ((char *)0);
@@ -293,6 +307,12 @@ public:
     String getLayoutID();                // As WHO sends it: "#" and the layout's hash, or cfgRevision when there's no layout
     String getConnectMessage();
     String getClockMessage();
+
+    // Session security (DashioGeneric). WHO with the security level as its last field (S0, S1, S2); a secure CONNECT
+    // reply with the device's nonce and public key; a SEC reply, e.g. SEC TAG SUCCESS
+    String getWhoMessage(DashSecurityLevel securityLevel);
+    String getConnectMessage(const char *nonce, const char *key);
+    String getSecurityMessage(const String& idStr, const String& payload);
 
     String getDeviceNameMessage();
     String getWifiUpdateAckMessage();

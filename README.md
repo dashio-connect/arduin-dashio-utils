@@ -40,6 +40,7 @@ For previous releases, please refer to <a href="https://github.com/dashio-connec
 - Added *DashioDevice::setSecurityWarnings()*. A board library prints a security warning when a connection starts without a security feature it offers (the first is DashioESP 1.5.0's MQTT without *enableCertCheck()*). Warnings are on unless a sketch calls *setSecurityWarnings(false)*.
 - Passwords are no longer printed: with *printMessages* on, the app's WiFi, Dash and MQTT setup messages show \*\*\*\* for the password. The messages *MessageData::getMessageGeneric()* builds for sending are unchanged.
 - The shared part of DashIO's session security (*src/sec/*, from esp-idf-dashio) is now in this library, for the board libraries that add it (DashioESP first). Its cryptography comes from the board library. Built only for the ESP32, and for the Pico 2 W and Pico W when the sketch uses DashioGeneric (in development): nothing changes for existing sketches.
+- For board libraries with session security (DashioGeneric first): the control types *dashSecurity* and *dashEncrypted* (*SEC*, *ENC*), parsed only when a library sets *MessageData::controlHook*; *DashSecurityLevel*; *DashioDevice::getWhoMessage(level)* (WHO with the security level last), *getConnectMessage(nonce, key)* and *getSecurityMessage()*. *getWhoMessage()* and everything an existing sketch sends are unchanged; the hook costs about 32 bytes of flash on 32-bit boards, nothing on AVR.
 
 ### 1.2.6 (11 November 2026)
 

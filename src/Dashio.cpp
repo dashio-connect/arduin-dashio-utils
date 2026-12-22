@@ -36,6 +36,7 @@
 // Control type IDs
 #define CONNECT_ID "CONNECT"
 #define WHO_ID "WHO"
+#define SECURITY_ID "SEC"
 #define CTRL_ID "CTRL"
 #define STATUS_ID "STATUS"
 #define CONFIG_ID "CFG"
@@ -239,6 +240,8 @@ ControlType dashioGetControlType(const String& controltypeStr) {
     return unknown;
 }
 
+ControlType (*MessageData::controlHook)(const String& controlStr) = nullptr;
+
 MessageData::MessageData(ConnectionType connType, int _bufferLength) {
     bufferLength = _bufferLength;
     buffer = new char [bufferLength];
@@ -409,6 +412,9 @@ bool MessageData::processChar(char chr) {
                 break;
             case 1:
                 control = dashioGetControlType(readStr);
+                if ((control == unknown) && (controlHook != nullptr)) {
+                    control = controlHook(readStr);
+                }
                 if (control == unknown) {
                     segmentCount = -1;
                 }
@@ -666,6 +672,45 @@ String DashioDevice::getConnectMessage() {
     message += CONNECT_ID;
     message += String(END_DELIM);
     return  message;
+}
+
+String DashioDevice::getWhoMessage(DashSecurityLevel securityLevel) {
+    String message = getWhoMessage();
+    message.remove(message.length() - 1); // Its END_DELIM
+    message += String(DELIM);
+    switch (securityLevel) {
+    case DASH_SEC_ENCRYPT_AND_KEY: message += "S2"; break;
+    case DASH_SEC_ENCRYPT_ONLY: message += "S1"; break;
+    default: message += "S0"; break;
+    }
+    message += String(END_DELIM);
+    return message;
+}
+
+String DashioDevice::getConnectMessage(const char *nonce, const char *key) {
+    String message = String(DELIM);
+    message += deviceID;
+    message += String(DELIM);
+    message += CONNECT_ID;
+    message += String(DELIM);
+    message += nonce;
+    message += String(DELIM);
+    message += key;
+    message += String(END_DELIM);
+    return message;
+}
+
+String DashioDevice::getSecurityMessage(const String& idStr, const String& payload) {
+    String message = String(DELIM);
+    message += deviceID;
+    message += String(DELIM);
+    message += SECURITY_ID;
+    message += String(DELIM);
+    message += idStr;
+    message += String(DELIM);
+    message += payload;
+    message += String(END_DELIM);
+    return message;
 }
 
 String DashioDevice::getClockMessage() {
@@ -1518,6 +1563,9 @@ String DashioDevice::getControlTypeStr(ControlType controltype) {
         case alarmNotify: return ALARM_ID;
 
         case initModule: return INIT_MODULE_ID;
+
+        case dashSecurity: return ""; // DashioGeneric names them itself
+        case dashEncrypted: return "";
 
         case pushToken: return "";
         case unknown: return "";
