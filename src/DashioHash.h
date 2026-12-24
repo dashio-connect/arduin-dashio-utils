@@ -64,6 +64,16 @@ inline uint64_t dashioLayoutHash(const char *c64) {
     return hash;
 }
 
+// The same hash over len bytes (a piece of a layout, for the DATA transfer protocol)
+inline uint64_t dashioHashBytes(const char *data, size_t len) {
+    uint64_t hash = 0xcbf29ce484222325ULL;
+    for (size_t i = 0; i < len; i++) {
+        hash ^= (uint8_t)DASHIO_READ_BYTE(data + i);
+        hash *= 0x100000001b3ULL;
+    }
+    return hash;
+}
+
 // Written out digit by digit: AVR's printf has no %llx. No table of digits, which AVR and the
 // ESP8266 would keep in RAM.
 inline void dashioHashToHex(uint64_t hash, char hex[DASHIO_HASH_HEX_LEN]) {

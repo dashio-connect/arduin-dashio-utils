@@ -147,6 +147,7 @@ enum ControlType {
 
     dashSecurity,  // SEC and ENC: parsed only when a library sets MessageData::controlHook (DashioGeneric)
     dashEncrypted,
+    dataTransfer,  // DATA: parsed only when a library sets MessageData::controlHook to dashLibraryControl (DashioControls.h)
 
     unknown
 };
