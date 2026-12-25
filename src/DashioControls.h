@@ -33,8 +33,9 @@
 #include "Dashio.h"
 
 // The parser leaves controls it doesn't know to MessageData::controlHook, a single function. Every feature that needs
-// one (session security: SEC and ENC; the DATA transfer protocol) sets this one, so turning on a second feature
-// doesn't take the first one's controls away. A sketch that turns none on carries none of it. Not for sketches.
+// one (session security: SEC and ENC; the DATA transfer protocol; the provisioning menu: PROV) sets this one, so
+// turning on a second feature doesn't take the first one's controls away. A sketch that turns none on carries none
+// of it. Not for sketches.
 inline ControlType dashLibraryControl(const String& controlStr) {
     if (controlStr == "SEC") {
         return dashSecurity;
@@ -44,6 +45,9 @@ inline ControlType dashLibraryControl(const String& controlStr) {
     }
     if (controlStr == "DATA") {
         return dataTransfer;
+    }
+    if (controlStr == "PROV") {
+        return provisionDevice;
     }
     return unknown;
 }

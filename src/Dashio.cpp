@@ -75,6 +75,8 @@
 #define DASHIO_SETUP_ID "DASHIO"
 #define MQTT_SETUP_ID "MQTT"
 #define RESET_DEVICE_ID "RST"
+#define PROVISIONING_ID "PROV"
+#define DEBUG_LOG_ID "DASH_DBG"
 
 // Connection type IDs
 #define MQTT_CONNECTION_ID "MQTT"
@@ -973,6 +975,42 @@ String DashioDevice::getButtonMessage(const String& controlID, bool on, const St
     }
     message += String(END_DELIM);
     return message;
+}
+
+String DashioDevice::getResetDeviceMessage(const String& resetID) {
+    String message = String(DELIM);
+    message += deviceID;
+    message += String(DELIM);
+    message += RESET_DEVICE_ID;
+    if (resetID.length() > 0) {
+        message += String(DELIM);
+        message += resetID;
+    }
+    message += String(END_DELIM);
+    return message;
+}
+
+String DashioDevice::getProvisioningMessage(const String& settingID, const String& value) {
+    String message = String(DELIM);
+    message += deviceID;
+    message += String(DELIM);
+    message += PROVISIONING_ID;
+    message += String(DELIM);
+    message += settingID;
+    if (value.length() > 0) {
+        message += String(DELIM);
+        message += value;
+    }
+    message += String(END_DELIM);
+    return message;
+}
+
+String DashioDevice::getDebugLogMessage(const String& text, const String& color) {
+    String line = text;
+    line.replace(String(DELIM), " "); // A tab would end the text, a newline the message
+    line.replace(String(END_DELIM), " ");
+    line.replace("\r", " ");
+    return getTextBoxMessage(DEBUG_LOG_ID, line, color);
 }
 
 String DashioDevice::getTextBoxMessage(const String& controlID, const String& text, const String& color) {

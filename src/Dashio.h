@@ -148,6 +148,9 @@ enum ControlType {
     dashSecurity,  // SEC and ENC: parsed only when a library sets MessageData::controlHook (DashioGeneric)
     dashEncrypted,
     dataTransfer,  // DATA: parsed only when a library sets MessageData::controlHook to dashLibraryControl (DashioControls.h)
+    // New in 1.3.0. PROV: the app opened its provisioning menu, or set one of its settings. Parsed only through
+    // MessageData::controlHook, as DATA is
+    provisionDevice,
 
     unknown
 };
@@ -341,6 +344,15 @@ public:
     String getDashioUpdateAckMessage();
     String getMQTTUpdateAckMessage();
     String getResetDeviceMessage();
+    // New in 1.3.0. The reply to a factory reset: \t<deviceID>\tRST\tFRST\n (getResetDeviceMessage("FRST")); ""
+    // gives RST's
+    String getResetDeviceMessage(const String& resetID);
+    // New in 1.3.0. A provisioning menu setting: \t<deviceID>\tPROV\t<settingID>[\t<value>]\n. With a value, the
+    // setting's value when the menu opens; without, the reply that it was set
+    String getProvisioningMessage(const String& settingID, const String& value = "");
+    // New in 1.3.0. A line for the Dash app's debug log (device menu, Developer, View Log): a Text Box message to
+    // DASH_DBG, which needn't be in the layout. Tabs and newlines in the text become spaces. Send it as any message
+    String getDebugLogMessage(const String& text, const String& color = "");
 
     String getAlarmMessage(const String& alarmID, const String& title, const String& description);
     String getAlarmMessage(Notification alarm);
