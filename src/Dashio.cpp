@@ -241,6 +241,10 @@ ControlType dashioGetControlType(const String& controltypeStr) {
 }
 
 ControlType (*MessageData::controlHook)(const String& controlStr) = nullptr;
+#ifdef ESP32
+void (*MessageData::dataFieldHook)(MessageData *message, int chr) = nullptr;
+void (*MessageData::loadHook)(MessageData *message, const String& text, uint16_t connectionHandle) = nullptr;
+#endif
 
 MessageData::MessageData(ConnectionType connType, int _bufferLength) {
     bufferLength = _bufferLength;
@@ -353,6 +357,11 @@ void MessageData::checkBuffer() {
 
                 if (count <= prefixLen) {
                     prefixChrs[count - 1] = chr; // Retrieve Connection Handle bytes
+#ifdef ESP32
+                    if ((count == prefixLen) && (dataFieldHook != nullptr)) {
+                        memcpy(&connectionHandle, prefixChrs, prefixLen); // Before parsing, for the hook
+                    }
+#endif
                 } else {
                     if (processChar(chr)) {
                         memcpy(&connectionHandle, prefixChrs, prefixLen);
@@ -368,6 +377,12 @@ void MessageData::checkBuffer() {
 }
 
 void MessageData::processMessage(const String& message, uint16_t _connectionHandle) {
+#ifdef ESP32
+    if (loadHook != nullptr) {
+        loadHook(this, message, _connectionHandle);
+        return;
+    }
+#endif
     if (message.length() > 0) {
         if (bufferLength > 0) { // Storing to buffer allows for concatenated dash messages
             loadBuffer(message, _connectionHandle);
@@ -383,8 +398,40 @@ void MessageData::processMessage(const String& message, uint16_t _connectionHand
     }
 }
 
+#ifdef ESP32
+// Linked only into a sketch that sets loadHook to it
+void MessageData::loadNow(MessageData *data, const String& text, uint16_t handle) {
+    if ((data->bufferLength <= 0) || data->messageReceived || (data->bufferWritePtr != data->bufferReadPtr)) {
+        data->loadBuffer(text, handle); // Behind what's waiting (MQTT and BLE, which set it, have a buffer)
+        return;
+    }
+    data->connectionHandle = handle;
+    for (unsigned int i = 0; i < text.length(); i++) {
+        if (data->processChar(text[i])) {
+            data->messageReceived = true;
+            if ((i + 1) < text.length()) {
+                data->loadBuffer(text.substring(i + 1), handle);
+            }
+            return;
+        }
+    }
+}
+#endif
+
 bool MessageData::processChar(char chr) {
     bool messageEnd = false;
+#ifdef ESP32
+    if (inDataField) { // Only with dataFieldHook set: each character to it, up to the newline
+        if (chr != END_DELIM) {
+            dataFieldHook(this, (uint8_t)chr);
+            return false;
+        }
+        inDataField = false;
+        dataFieldHook(this, DASH_DATA_FIELD_END);
+        segmentCount = -1; // Wait for next start of message
+        return true;
+    }
+#endif
     if ((chr == DELIM) || (chr == END_DELIM)) {
         if ((readStr.length() > 0) || (segmentCount == 1)) { // segmentCount == 1 allows for empty second field ??? maybe should be 2 for empty third field now that we've added deviceID at the front
             switch (segmentCount) {
@@ -427,6 +474,12 @@ bool MessageData::processChar(char chr) {
                 break;
             case 4:
                 payloadStr2 = readStr;
+#ifdef ESP32
+                if ((chr == DELIM) && (control == dataTransfer) && (dataFieldHook != nullptr)) {
+                    inDataField = true; // A data field follows
+                    dataFieldHook(this, DASH_DATA_FIELD_START);
+                }
+#endif
                 break;
             default:
                     segmentCount = 0;

@@ -191,8 +191,12 @@ enum StatusCode {
     wifiConnected,
     wifiDisconnected,
     mqttConnected,
-    mqttDisconnected
+    mqttDisconnected,
+    firmwareUpdated    // New in 1.3.0 (ESP32): new firmware is written, and the device restarts in about 2 s
 };
+
+#define DASH_DATA_FIELD_START -1 // MessageData::dataFieldHook: a data field starts...
+#define DASH_DATA_FIELD_END -2   // ...and ends (the message's newline)
 
 struct Rect {
     float  xPositionRatio;        // Position of the left side of the control as a ratio of the screen width (0 to 1)
@@ -240,6 +244,18 @@ public:
     // A library's own controls, for a control the parser doesn't know (DashioGeneric: SEC and ENC). nullptr (the
     // default): such a message is dropped, as before. Static, so libraries that don't set it carry only the pointer
     static ControlType (*controlHook)(const String& controlStr);
+#ifdef ESP32 // Only firmware updates (DashioESP) use them for now
+    // A DATA message's sixth field is a chunk of data (\t<id>\tDATA\t<asset>\t<verb>\t<json>\t<data>\n). With this
+    // hook set (by a feature that receives chunks, e.g. firmware updates), the parser hands it each character of that
+    // field instead of keeping it: DASH_DATA_FIELD_START first, then the characters, then DASH_DATA_FIELD_END at the
+    // newline. connectionHandle is already the sender's. nullptr (the default): nothing changes. Not for sketches.
+    static void (*dataFieldHook)(MessageData *message, int chr);
+    // Set to MessageData::loadNow with dataFieldHook: processMessage() goes to it. Not for sketches.
+    static void (*loadHook)(MessageData *message, const String& text, uint16_t connectionHandle);
+    // With nothing waiting in the buffer, parses straight away, up to the end of the first message, and buffers the
+    // rest: a data chunk (about 4 KB in one MQTT message) is decoded as it comes, so it needn't fit the buffer
+    static void loadNow(MessageData *message, const String& text, uint16_t connectionHandle);
+#endif
     ControlType control = unknown;
     String idStr = ((char *)0);
     String payloadStr = ((char *)0);
@@ -270,6 +286,9 @@ private:
     int bufferReadPtr = 0;
     int bufferLength = 0;
     int segmentCount = -1;
+#ifdef ESP32
+    bool inDataField = false; // In a DATA message's data field, which goes to dataFieldHook
+#endif
     String readStr;
     
     void loadBuffer(const String& message, uint16_t _connectionHandle);
