@@ -681,6 +681,86 @@ String DashioDevice::getOfflineMessage() {
     return message;
 }
 
+// The protocol's PKG (esp-idf-dashio docs/protocol.md): a JSON array of strings, each a message without its
+// "\t<deviceID>\t" and newline, escaped as JSON (a tab is \t). A message that would take a PKG over the limit
+// starts the next one
+static void appendJsonEscaped(String& out, const String& text, unsigned int start, unsigned int end) {
+    for (unsigned int i = start; i < end; i++) {
+        char c = text[i];
+        switch (c) {
+        case '"':  out += F("\\\""); break;
+        case '\\': out += F("\\\\"); break;
+        case '\t': out += F("\\t"); break;
+        case '\r': out += F("\\r"); break;
+        case '\b': out += F("\\b"); break;
+        case '\f': out += F("\\f"); break;
+        default:
+            if ((uint8_t)c < 0x20) {
+                const char hex[] = "0123456789abcdef";
+                out += F("\\u00");
+                out += hex[(uint8_t)c >> 4];
+                out += hex[c & 0x0F];
+            } else {
+                out += c;
+            }
+        }
+    }
+}
+
+String DashioDevice::getPackageMessages(const String& messages) {
+    const unsigned int PKG_LIMIT = 1400; // The whole PKG message, escapes included: one 1500-byte modem publish
+    String header((char *)0);
+    header += DELIM;
+    header += deviceID;
+    header += F("\tPKG\tJAOS\t[");
+    String out((char *)0);
+    String package = header; // The PKG being built, without its "]\n"
+    bool empty = true;
+    bool any = false;
+    unsigned int lineStart = 0;
+    while (lineStart < messages.length()) {
+        int lineEnd = messages.indexOf(END_DELIM, lineStart);
+        if (lineEnd < 0) {
+            lineEnd = messages.length();
+        }
+        bool blank = true;
+        for (int i = lineStart; i < lineEnd; i++) {
+            if ((messages[i] != ' ') && (messages[i] != '\t') && (messages[i] != '\r')) {
+                blank = false;
+                break;
+            }
+        }
+        if (!blank) {
+            int tab = messages.indexOf(DELIM, lineStart);                     // Before the device ID
+            tab = ((tab >= 0) && (tab < lineEnd)) ? messages.indexOf(DELIM, tab + 1) : -1; // After it
+            String item((char *)0);
+            item += '"';
+            if ((tab >= 0) && (tab < lineEnd)) {
+                appendJsonEscaped(item, messages, tab + 1, lineEnd);
+            }
+            item += '"';
+            if (!empty && ((package.length() + 1 + item.length() + 2) > PKG_LIMIT)) { // Send first, so none goes over
+                package += F("]\n");
+                out += package;
+                package = header;
+                empty = true;
+            }
+            if (!empty) {
+                package += ',';
+            }
+            package += item;
+            empty = false;
+            any = true;
+        }
+        lineStart = lineEnd + 1;
+    }
+    if (!empty || !any) { // Nothing at all still gets a reply
+        package += F("]\n");
+        out += package;
+    }
+    return out;
+}
+
 String DashioDevice::getDataStoreEnableMessage(DashStore dashStore) {
     String message = getControlBaseMessage(STORE_ENABLE_ID, getControlTypeStr(dashStore.controlType));
     message += dashStore.controlID;

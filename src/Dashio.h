@@ -192,7 +192,8 @@ enum StatusCode {
     wifiDisconnected,
     mqttConnected,
     mqttDisconnected,
-    firmwareUpdated    // New in 1.3.0 (ESP32): new firmware is written, and the device restarts in about 2 s
+    firmwareUpdated,   // New in 1.3.0 (ESP32): new firmware is written, and the device restarts in about 2 s
+    safEnded           // New in 1.3.0 (ESP32): store and forward's held messages are done (enableStoreAndForward())
 };
 
 #define DASH_DATA_FIELD_START -1 // MessageData::dataFieldHook: a data field starts...
@@ -428,6 +429,11 @@ public:
     String getOfflineMessage();
     
     String getDataStoreEnableMessage(DashStore dashStore);
+    // New in 1.3.0. Packs messages (e.g. a STATUS reply: each control's message, one after another) into PKG
+    // messages: \t<deviceID>\tPKG\tJAOS\t["TEXT\tT01\t23.45",...]\n, each at most 1400 characters, so a reply of
+    // many controls goes in a few messages (one MQTT publish each) instead of many. Returns one or more PKG
+    // messages, ready to send; for no messages, one empty PKG
+    String getPackageMessages(const String& messages);
 
     String getControlTypeStr(ControlType controltype);
     ControlType getControlType(const String& controltypeStr);
