@@ -243,8 +243,10 @@ ControlType dashioGetControlType(const String& controltypeStr) {
 }
 
 ControlType (*MessageData::controlHook)(const String& controlStr) = nullptr;
-#ifdef ESP32
+#ifdef DASH_DATA_FIELD_HOOK
 void (*MessageData::dataFieldHook)(MessageData *message, int chr) = nullptr;
+#endif
+#ifdef ESP32
 void (*MessageData::loadHook)(MessageData *message, const String& text, uint16_t connectionHandle) = nullptr;
 #endif
 
@@ -359,8 +361,8 @@ void MessageData::checkBuffer() {
 
                 if (count <= prefixLen) {
                     prefixChrs[count - 1] = chr; // Retrieve Connection Handle bytes
-#ifdef ESP32
-                    if ((count == prefixLen) && (dataFieldHook != nullptr)) {
+#ifdef DASH_DATA_FIELD_HOOK
+                    if ((count == (int)prefixLen) && (dataFieldHook != nullptr)) {
                         memcpy(&connectionHandle, prefixChrs, prefixLen); // Before parsing, for the hook
                     }
 #endif
@@ -422,7 +424,7 @@ void MessageData::loadNow(MessageData *data, const String& text, uint16_t handle
 
 bool MessageData::processChar(char chr) {
     bool messageEnd = false;
-#ifdef ESP32
+#ifdef DASH_DATA_FIELD_HOOK
     if (inDataField) { // Only with dataFieldHook set: each character to it, up to the newline
         if (chr != END_DELIM) {
             dataFieldHook(this, (uint8_t)chr);
@@ -476,7 +478,7 @@ bool MessageData::processChar(char chr) {
                 break;
             case 4:
                 payloadStr2 = readStr;
-#ifdef ESP32
+#ifdef DASH_DATA_FIELD_HOOK
                 if ((chr == DELIM) && (control == dataTransfer) && (dataFieldHook != nullptr)) {
                     inDataField = true; // A data field follows
                     dataFieldHook(this, DASH_DATA_FIELD_START);

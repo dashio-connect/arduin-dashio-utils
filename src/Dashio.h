@@ -43,6 +43,13 @@
 #include <limits.h>
 #include <time.h>
 
+// MessageData::dataFieldHook (a DATA message's data field, character by character): on the ESP32 (DashioESP's firmware
+// updates and device certificates) and on the Philhower core (DashioGeneric's device certificates). Elsewhere a data
+// field is dropped, as before
+#if defined(ESP32) || (defined(ARDUINO_ARCH_RP2040) && !defined(ARDUINO_ARCH_MBED))
+#define DASH_DATA_FIELD_HOOK 1
+#endif
+
 class DashioDevice;
 typedef DashioDevice DashDevice;
 
@@ -256,12 +263,14 @@ public:
     // A library's own controls, for a control the parser doesn't know (DashioGeneric: SEC and ENC). nullptr (the
     // default): such a message is dropped, as before. Static, so libraries that don't set it carry only the pointer
     static ControlType (*controlHook)(const String& controlStr);
-#ifdef ESP32 // Only firmware updates (DashioESP) use them for now
+#ifdef DASH_DATA_FIELD_HOOK
     // A DATA message's sixth field is a chunk of data (\t<id>\tDATA\t<asset>\t<verb>\t<json>\t<data>\n). With this
     // hook set (by a feature that receives chunks, e.g. firmware updates), the parser hands it each character of that
     // field instead of keeping it: DASH_DATA_FIELD_START first, then the characters, then DASH_DATA_FIELD_END at the
     // newline. connectionHandle is already the sender's. nullptr (the default): nothing changes. Not for sketches.
     static void (*dataFieldHook)(MessageData *message, int chr);
+#endif
+#ifdef ESP32 // Only firmware updates (DashioESP) use them for now
     // Set to MessageData::loadNow with dataFieldHook: processMessage() goes to it. Not for sketches.
     static void (*loadHook)(MessageData *message, const String& text, uint16_t connectionHandle);
     // With nothing waiting in the buffer, parses straight away, up to the end of the first message, and buffers the
@@ -298,7 +307,7 @@ private:
     int bufferReadPtr = 0;
     int bufferLength = 0;
     int segmentCount = -1;
-#ifdef ESP32
+#ifdef DASH_DATA_FIELD_HOOK
     bool inDataField = false; // In a DATA message's data field, which goes to dataFieldHook
 #endif
     String readStr;
