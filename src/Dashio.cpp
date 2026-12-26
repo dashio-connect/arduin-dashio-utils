@@ -663,6 +663,17 @@ void DashioDevice::onStatusCallback(StatusCode statusCode) {
     }
 }
 
+void DashioDevice::reportConnections(uint8_t &reported, uint8_t count, StatusCode up, StatusCode down) {
+    while (reported < count) {
+        reported++;
+        onStatusCallback(up);
+    }
+    while (reported > count) {
+        reported--;
+        onStatusCallback(down);
+    }
+}
+
 void DashioDevice::appendDelimitedStr(String *str, const String& addStr) {
     String message = *str;
     *str += String(DELIM);

@@ -195,8 +195,16 @@ enum StatusCode {
     wifiDisconnected,
     mqttConnected,
     mqttDisconnected,
-    firmwareUpdated,   // New in 1.3.0 (ESP32): new firmware is written, and the device restarts in about 2 s
-    safEnded           // New in 1.3.0 (ESP32): store and forward's held messages are done (enableStoreAndForward())
+    firmwareUpdated,      // New in 1.3.0 (ESP32): new firmware is written, and the device restarts in about 2 s
+    safEnded,             // New in 1.3.0 (ESP32): store and forward's held messages are done (enableStoreAndForward())
+    bleConnected,         // New in 1.3.0 (ESP32, DashioGeneric): a phone connected over BLE
+    bleDisconnected,      // New in 1.3.0 (ESP32, DashioGeneric): it disconnected
+    tcpConnected,         // New in 1.3.0 (ESP32, DashioGeneric): an app connected over TCP
+    tcpDisconnected,      // New in 1.3.0 (ESP32, DashioGeneric): it disconnected
+    mqttLoginRefused,     // New in 1.3.0 (ESP32, DashioGeneric): the MQTT server refused the login (the username, password or certificate)
+    clockSet,             // New in 1.3.0 (ESP32, DashioGeneric): the clock was set from the Dash server (enableServerClock())
+    certificateInstalled, // New in 1.3.0 (ESP32): a device certificate from the Dash server was installed (enableCertificates())
+    certificateRefused    // New in 1.3.0 (ESP32): the Dash server wouldn't sign the device's certificate request
 };
 
 #define DASH_DATA_FIELD_START -1 // MessageData::dataFieldHook: a data field starts...
@@ -318,8 +326,11 @@ public:
     void appendDelimitedStr(String *str, const String& addStr);
 
     void setStatusCallback(void (*_statusCallback)(StatusCode statusCode));
-    void (*statusCallback)(StatusCode statusCode) = nullptr; // Only used for ESP32
+    void (*statusCallback)(StatusCode statusCode) = nullptr; // Used by DashioESP on the ESP32 and by DashioGeneric
     void onStatusCallback(StatusCode statusCode);
+    // For the board libraries: up once for each connection that opened since the last call, down for each that closed.
+    // reported keeps the count last reported
+    void reportConnections(uint8_t &reported, uint8_t count, StatusCode up, StatusCode down);
 
     // Security warnings: a library prints one when a connection starts without a security feature it offers (e.g.
     // DashioESP's MQTT without mqtt.enableCertCheck()). setSecurityWarnings(false) silences them, for a sketch that
