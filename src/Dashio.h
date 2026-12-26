@@ -44,9 +44,11 @@
 #include <time.h>
 
 // MessageData::dataFieldHook (a DATA message's data field, character by character): on the ESP32 (DashioESP's firmware
-// updates and device certificates) and on the Philhower core (DashioGeneric's device certificates). Elsewhere a data
-// field is dropped, as before
-#if defined(ESP32) || (defined(ARDUINO_ARCH_RP2040) && !defined(ARDUINO_ARCH_MBED))
+// updates and device certificates), on the Philhower core (DashioGeneric's device certificates) and on the Nano RP2040
+// Connect with the Arduino Mbed core when the sketch includes ArduinoBearSSL (its device certificates, decision 84).
+// Elsewhere a data field is dropped, as before
+#if defined(ESP32) || (defined(ARDUINO_ARCH_RP2040) && !defined(ARDUINO_ARCH_MBED)) ||                                \
+    (defined(ARDUINO_NANO_RP2040_CONNECT) && __has_include(<ArduinoBearSSL.h>))
 #define DASH_DATA_FIELD_HOOK 1
 #endif
 

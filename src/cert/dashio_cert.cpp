@@ -1,9 +1,11 @@
 /*
  * Ported from esp-idf-dashio: cert/dashio_cert.cpp @ 20e37fa
- * Changes: wrapped in #if !defined(ARDUINO) || defined(ARDUINO_ARCH_ESP32) || (defined(ARDUINO_ARCH_RP2040) && !defined(ARDUINO_ARCH_MBED) && __has_include("DashioGeneric.h")): the shared Dashio library builds for every board, and only these have the crypto (DashioESP's src/cert/cert_crypto_mbedtls.cpp; on the Pico, DashioGeneric's src/cert/cert_crypto_bearssl.cpp), each with its esp_log.h, so on the Pico only when the sketch uses DashioGeneric; otherwise none.
+ * Changes: wrapped in an #if (below) for the boards with the crypto: the shared Dashio library builds for every board, and only these have it (DashioESP's src/cert/cert_crypto_mbedtls.cpp; on the Philhower core, DashioGeneric's src/cert/cert_crypto_bearssl.cpp; on the Nano RP2040 Connect with the Arduino Mbed core, the same file on ArduinoBearSSL, when the sketch includes it), each with its esp_log.h, so with DashioGeneric only when the sketch uses it; otherwise none.
  * Carry esp-idf-dashio changes across with DashioESP's extras/check_upstream.sh.
  */
-#if !defined(ARDUINO) || defined(ARDUINO_ARCH_ESP32) || (defined(ARDUINO_ARCH_RP2040) && !defined(ARDUINO_ARCH_MBED) && __has_include("DashioGeneric.h")) // the host tests, or a board with the crypto
+#if !defined(ARDUINO) || defined(ARDUINO_ARCH_ESP32) ||                                                              \
+    (defined(ARDUINO_ARCH_RP2040) && !defined(ARDUINO_ARCH_MBED) && __has_include("DashioGeneric.h")) ||              \
+    (defined(ARDUINO_NANO_RP2040_CONNECT) && __has_include(<ArduinoBearSSL.h>) && __has_include("DashioGeneric.h")) // the host tests, or a board with the crypto
 
 /*
  * dashio_cert.cpp
