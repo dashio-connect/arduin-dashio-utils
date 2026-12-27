@@ -1,6 +1,6 @@
 /*
  * Ported from esp-idf-dashio: cert/dashio_cert.cpp @ 20e37fa
- * Changes: wrapped in an #if (below) for the boards with the crypto: the shared Dashio library builds for every board, and only these have it (DashioESP's src/cert/cert_crypto_mbedtls.cpp; on the Philhower core, DashioGeneric's src/cert/cert_crypto_bearssl.cpp; on the Nano RP2040 Connect with the Arduino Mbed core, the same file on ArduinoBearSSL, when the sketch includes it), each with its esp_log.h, so with DashioGeneric only when the sketch uses it; otherwise none.
+ * Changes: wrapped in an #if (below) for the boards with the crypto: the shared Dashio library builds for every board, and only these have it (DashioESP's src/cert/cert_crypto_mbedtls.cpp; on the Pico SDK core, DashioGeneric's src/cert/cert_crypto_bearssl.cpp; on the Nano RP2040 Connect with the Arduino Mbed core, the same file on ArduinoBearSSL, when the sketch includes it), each with its esp_log.h, so with DashioGeneric only when the sketch uses it; otherwise none.
  * Carry esp-idf-dashio changes across with DashioESP's extras/check_upstream.sh.
  */
 #if !defined(ARDUINO) || defined(ARDUINO_ARCH_ESP32) ||                                                              \
