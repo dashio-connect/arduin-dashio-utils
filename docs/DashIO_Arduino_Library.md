@@ -53,7 +53,7 @@ dashDevice.setSecurityWarnings(false); // Optional (new in 1.3.0)
 - ***deviceID : String***. Unique identifier of the IoT device. The **deviceID** is typically set to the mac address from a comms peripheral and may be a String or an array of 6 bytes. The **device_name** is a String.
 - ***device_name : String***. Default name given to the IoT device, which can be changed by the **Dash** app.
 - ***statusCallback(statusCode)*** Callback which is called for various connection status changes.
-- ***statusCode : enumerator*** - Connection status for ESP microcontrollers only {noError, wifiConnected, wifiDisconnected, mqttConnected, mqttDisconnected}
+- ***statusCode : enumerator*** - what the library is doing, such as *wifiConnected* or *mqttConnected*. The values, and which boards report each one, are under [Connection Status Callback](#connection-status-callback).
 - ***setSecurityWarnings(bool)*** *New in 1.3.0.* A board library prints a security warning in the serial monitor, once after start, when a connection runs without a security feature it offers (for example DashioESP's MQTT without *enableCertCheck()*). Warnings are on unless the sketch calls *setSecurityWarnings(false)*, for a device that runs without the feature on purpose.
 
 **DashDevice** contains all the methods for creating messages that the IoT device can send through a connection. For example:
@@ -333,7 +333,7 @@ A Soft AP connection is also available for ESP devices. Please review the header
 
 ### Connection Status Callback <a name="connection-status-callback"></a>
 
-*ESP32 & ESP8266 only.* The IoT device can be told when the WiFi and MQTT connections come up or go down by setting a status callback on the DashDevice:
+The IoT device can be told when its connections come up or go down, and when some of the library's features finish, by setting a status callback on the DashDevice:
 
 ```
 void onStatusCallback(StatusCode statusCode) {
@@ -356,9 +356,23 @@ void setup() {
 }
 ```
 
-The **StatusCode** values are **wifiConnected**, **wifiDisconnected**, **mqttConnected** and **mqttDisconnected**. The callback is called from <code>wifi.run()</code> in the Arduino <code>loop()</code>, so it is safe to send messages from it.
+The callback is called from the connections' <code>run()</code> (and <code>wifi.run()</code>) in the Arduino <code>loop()</code>, so it is safe to send messages from it. The **StatusCode** values, and the board libraries that report them:
 
-The libraries for the other boards (SAMD and MKR NB 1500) do not report connection status yet, so the status callback is not called on those boards.
+| StatusCode | When | Boards |
+|---|---|---|
+| **wifiConnected** | WiFi has connected (has an IP address) | ESP32, ESP8266, DashioGeneric |
+| **wifiDisconnected** | WiFi has dropped: once for each drop. Also, if WiFi never connected, just before the library restarts the device. *Changed in 1.3.0*: before, only before the restart | ESP32, ESP8266, DashioGeneric |
+| **mqttConnected** | Logged in to the MQTT server | ESP32, ESP8266, DashioGeneric |
+| **mqttDisconnected** | The connection to the MQTT server was lost, WiFi dropping included: once for each loss. Also after each retry while still not logged in. *Changed in 1.3.0*: before, only after the retries | ESP32, ESP8266, DashioGeneric |
+| **bleConnected**, **bleDisconnected** | *New in 1.3.0.* A phone connected over BLE, or disconnected: one for each phone | ESP32, DashioGeneric |
+| **tcpConnected**, **tcpDisconnected** | *New in 1.3.0.* An app connected over TCP, or disconnected: one for each connection | ESP32, DashioGeneric |
+| **mqttLoginRefused** | *New in 1.3.0.* The MQTT server refused the login: the username or password is wrong, or a device certificate was refused | ESP32, DashioGeneric |
+| **clockSet** | *New in 1.3.0.* The clock was set from the **dash** server (*enableServerClock()*) | ESP32, DashioGeneric |
+| **certificateInstalled**, **certificateRefused** | *New in 1.3.0.* A device certificate from the **dash** server was installed, or the server wouldn't sign the request (*enableCertificates()*) | ESP32, DashioGeneric |
+| **safEnded** | *New in 1.3.0.* Store and forward's held commands are done (*enableStoreAndForward()*) | ESP32, MKR NB 1500, SAMD NINA |
+| **firmwareUpdated** | *New in 1.3.0.* New firmware is written, and the device restarts in about 2 seconds (*dashEnableFirmwareUpdates()*) | ESP32 |
+
+New values are added at the end, so a sketch's existing <code>switch</code> is unchanged; give it a <code>default:</code> for the values it doesn't use. Each board's guide says more about the features behind them.
 
 ### Running the Connections
 
@@ -501,7 +515,7 @@ void statusCallback(StatusCode statusCode) {
 }
 ```
 
-The status callback is only called on ESP32 and ESP8266 (see [Connection Status Callback](#connection-status-callback)). On other boards, send the clock request from your own code once the MQTT connection has been made.
+The status callback's *mqttConnected* is reported on the ESP32, ESP8266 and DashioGeneric boards (see [Connection Status Callback](#connection-status-callback)). On other boards, send the clock request from your own code once the MQTT connection has been made.
 
 The server replies with a clock message, which arrives in the incoming message callback with the **control** set to **dashClock**. The reply looks like:
 
@@ -512,7 +526,7 @@ The server replies with a clock message, which arrives in the incoming message c
 - ***idStr : String*** - Contains *srv_clk*.
 - ***payloadStr : String*** - Contains the time as Unix time: whole seconds since 1 January 1970, UTC.
 
-On an ESP32 with DashioESP 1.5.0 or later, <code>mqtt_con.enableServerClock()</code> does all of this: it sends the clock request each time the MQTT connection is made and sets the clock from the reply, which still arrives in the callback as **dashClock**.
+On an ESP32 with DashioESP 1.5.0 or later, and with DashioGeneric, <code>mqtt_con.enableServerClock()</code> does all of this: it sends the clock request each time the MQTT connection is made and sets the clock from the reply, which still arrives in the callback as **dashClock**.
 
 How the clock is set depends on the hardware, so please refer to the software guide for your hardware for the code. Whatever the hardware, the clock must be set to exactly the received time. On the ESP32, for example, <code>settimeofday()</code> takes a <code>struct timeval</code> whose microseconds field (<code>tv_usec</code>) is added to the clock without any checking. If the structure is not initialised, random microseconds will shift the clock by up to many minutes.
 
@@ -1549,9 +1563,11 @@ String message = dashDevice.getAlarmMessage("AL03", "An Alarm", "This is a test 
 mqtt_con.sendAlarmMessage(message);
 ```
 
+On the ESP32, ESP8266 and DashioGeneric boards, an alarm sent while the MQTT connection is down isn't lost: the device holds up to 4, dropping the oldest when a fifth comes, and sends them as soon as it has logged in again. Held alarms are kept in RAM, so a restart loses them.
+
 ## Concatenating Status Request Messages
 
-Messages can be concatenated and sens as a single message. This is particularly usef for sending all the Status request messages. The followinf example shows how to create a function for responding to the Srtatus request message for all controls. A ```message``` variable is created and sufficient memory is allocated for the concatentated messages and the message for each control is added. Don't concatenate too many messages that you exceed you reserved memory for the message as you can always sent them in smaller groups:
+Messages can be concatenated and sent as a single message. This is particularly useful for sending all the Status request messages. The following example shows how to create a function for responding to the Status request message for all controls. A ```message``` variable is created and sufficient memory is allocated for the concatenated messages and the message for each control is added. Don't concatenate so many messages that you exceed the memory you reserved for the message: you can always send them in smaller groups:
 
 ```
 void processStatus(ConnectionType connectionType) {
@@ -1594,6 +1610,34 @@ void processIncomingMessage(MessageData *messageData) {
     }
 }
 ```
+
+### Packing Many Messages into a Few (PKG)
+
+*New in 1.3.0.* A reply with many controls is many messages, and over MQTT each one can be a publish of its own. <code>getPackageMessages()</code> packs a string of messages into a few **PKG** messages, each at most 1400 characters, that the **Dash** app unpacks:
+
+```
+String message = dashDevice.getKnobMessage("KB01", knobValue);
+message += dashDevice.getTextBoxMessage("TB01", String(menuTextBoxValue));
+message += dashDevice.getButtonMessage("BT01", btnState);
+sendMessage(connectionType, dashDevice.getPackageMessages(message));
+```
+
+It works on any connection and any board. Build the string as you would send it, one control's message after another, and send the result to the connection that asked. With no messages, it returns one empty **PKG**, so a Status request still gets a reply.
+
+## The Dash App's Debug Log
+
+*New in 1.3.0.* The **Dash** app keeps a log for each device, for its developer: in the app, open the device's menu, then **Developer**, then **View Log**. <code>getDebugLogMessage()</code> makes a line for it, so you can see what a device is doing from your phone, without a serial cable:
+
+```
+String getDebugLogMessage(const String& text, const String& color = "");
+```
+
+```
+mqtt_con.sendMessage(dashDevice.getDebugLogMessage("Sensor read failed", "red"));
+ble_con.sendMessage(dashDevice.getDebugLogMessage("Knob turned to " + String(knobValue)));
+```
+
+Send it as any message, to any connection, on any board. The log isn't a control in your layout: it's a Text Box the app keeps itself, **DASH_DBG**. The color is optional, by name as for other controls. Tabs and newlines in the text become spaces. Lines aren't kept: one sent while no app is watching is lost.
 
 ## Sending Messages in the Loop
 
