@@ -499,6 +499,9 @@ bool MessageData::processChar(char chr) {
         } else {
             segmentCount = 0; // Must have no data before DELIM or a DELIM + DELIM, so must be start of message
         }
+        if (readStr.length() > 0) { // Zeroed, not just emptied: a field may be a password, which "" leaves in the buffer
+            memset((void *)readStr.c_str(), 0, readStr.length());
+        }
         readStr = "";
     } else {
         readStr += chr;
