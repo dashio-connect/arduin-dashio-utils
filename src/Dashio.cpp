@@ -252,7 +252,9 @@ void (*MessageData::loadHook)(MessageData *message, const String& text, uint16_t
 
 MessageData::MessageData(ConnectionType connType, int _bufferLength) {
     bufferLength = _bufferLength;
-    buffer = new char [bufferLength];
+    // Only with a length: MessageData has no destructor, so a zero-length new[] was left behind by every temporary
+    // MessageData (about 20 bytes a time, e.g. each message decrypted from an ENC) (F37)
+    buffer = (bufferLength > 0) ? new char [bufferLength] : nullptr;
     
     deviceID.reserve(MAX_STRING_LEN);
     idStr.reserve(MAX_STRING_LEN);
