@@ -1,9 +1,12 @@
 /*
  * Ported from esp-idf-dashio: sec/dashio_security.cpp @ 82359cb
- * Changes: wrapped in #if !defined(ARDUINO) || defined(ARDUINO_ARCH_ESP32) || ((defined(ARDUINO_ARCH_RP2040) || defined(ARDUINO_ARCH_MBED)) && __has_include("DashioGeneric.h")): the shared Dashio library builds for every board, and only these have the crypto (DashioESP's sec/sec_crypto_mbedtls.cpp; on the Pico, DashioGeneric's sec/sec_crypto_bearssl.cpp, on the Arduino Mbed core its sec/sec_crypto_mbedtls.cpp, each with its esp_log.h, so only when the sketch uses DashioGeneric); otherwise none.
+ * Changes: wrapped in #if !defined(ARDUINO) || defined(ARDUINO_ARCH_ESP32) || ((defined(ARDUINO_ARCH_RP2040) || defined(ARDUINO_ARCH_MBED) || defined(ARDUINO_UNOR4_WIFI)) && __has_include("DashioGeneric.h")): the shared Dashio library builds for every board, and only these have the crypto (DashioESP's sec/sec_crypto_mbedtls.cpp; on the Pico, DashioGeneric's sec/sec_crypto_bearssl.cpp, on the Arduino Mbed core its sec/sec_crypto_mbedtls.cpp, each with its esp_log.h, so only when the sketch uses DashioGeneric); otherwise none.
+ *          The ENC counter is written by appendCounter() rather than std::to_string(), and the replay warning prints
+ *          it the same way: newlib-nano's printf (the UNO R4 WiFi's core) has no %llu, which std::to_string(uint64_t)
+ *          uses, so every counter went out as "lu" and no ENC decrypted (to carry back to esp-idf-dashio).
  * Carry esp-idf-dashio changes across with DashioESP's extras/check_upstream.sh.
  */
-#if !defined(ARDUINO) || defined(ARDUINO_ARCH_ESP32) || ((defined(ARDUINO_ARCH_RP2040) || defined(ARDUINO_ARCH_MBED)) && __has_include("DashioGeneric.h")) // the host tests, or a board with the crypto
+#if !defined(ARDUINO) || defined(ARDUINO_ARCH_ESP32) || ((defined(ARDUINO_ARCH_RP2040) || defined(ARDUINO_ARCH_MBED) || defined(ARDUINO_UNOR4_WIFI)) && __has_include("DashioGeneric.h")) // the host tests, or a board with the crypto
 
 /*
  * dashio_security.cpp
@@ -238,6 +241,19 @@ std::string buildAad(const char *deviceID, size_t idLen) {
     return aad;
 }
 
+// The counter in decimal, without printf (newlib-nano's has no %llu)
+void appendCounter(std::string &out, uint64_t counter) {
+    char digits[MAX_COUNTER_DIGITS + 1];
+    size_t n = 0;
+    do {
+        digits[n++] = (char)('0' + (counter % 10));
+        counter /= 10;
+    } while ((counter > 0) && (n < sizeof(digits)));
+    while (n > 0) {
+        out += digits[--n];
+    }
+}
+
 bool parseCounter(const std::string &str, uint64_t &counter) {
     if (str.empty() || (str.size() > MAX_COUNTER_DIGITS)) {
         return false;
@@ -381,7 +397,7 @@ int DashSecSession::encryptMessage(const char *message, size_t len, size_t maxPl
     out.clear();
     out.reserve(aad.size() + 24 + 26 + ((restLen + 2) / 3) * 4);
     out.append(aad, 0, aad.size() - 1); // Without the AAD's newline
-    out += std::to_string(counter);
+    appendCounter(out, counter);
     out += '\t';
     b64Append(out, tag, GCM_TAG_LEN);
     out += '\t';
@@ -423,8 +439,11 @@ int DashSecSession::decryptMessage(const std::string &deviceID, const std::strin
         if (!keysReady) {
             ret = -ENOTCONN;
         } else if (counter < rxCounter) {
-            ESP_LOGW(TAG_SEC, "ENC replay refused: counter %llu < %llu", (unsigned long long)counter,
-                     (unsigned long long)rxCounter);
+            std::string counters;
+            appendCounter(counters, counter);
+            counters += " < ";
+            appendCounter(counters, rxCounter);
+            ESP_LOGW(TAG_SEC, "ENC replay refused: counter %s", counters.c_str());
             ret = -EALREADY;
         } else {
             ret = (gcm(false, rxKey, counter, aad, cipher.data(), cipherLen, (uint8_t *)&plain[0], tag) == 0) ? 0
